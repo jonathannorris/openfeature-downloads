@@ -44,6 +44,14 @@
     .box-title { font-size: 0.8rem; font-weight: 600; color: #475569; }
     .box-sub   { font-size: 0.68rem; color: #94a3b8; margin-top: 2px; }
     .chart-wrap { position: relative; }
+    .chart-wrap .range-overlay {
+      display: none; position: absolute; inset: 0; z-index: 10;
+      background: rgba(255,255,255,0.7); border-radius: 8px;
+      align-items: center; justify-content: center; gap: 10px;
+      font-size: 0.78rem; font-weight: 600; color: #7c3aed;
+    }
+    .chart-wrap .range-overlay.show { display: flex; }
+    .chart-wrap .range-overlay .spin { width: 18px; height: 18px; border: 2px solid #e9d5ff; border-top-color: #7c3aed; border-radius: 50%; animation: spin .7s linear infinite; }
 
     /* Loading state inside chart */
     .chart-loading {
@@ -172,6 +180,7 @@
     </div>
     <div class="legend-wrap"><div class="legend" id="trend-legend"></div></div>
     <div class="chart-wrap" id="trend-chart-wrap">
+      <div class="range-overlay" id="range-overlay"><div class="spin"></div><span id="range-overlay-text">Loading…</span></div>
       <div class="chart-loading" id="trend-loading">
         <div class="spin"></div>
         <div>
@@ -960,8 +969,15 @@ async function setRange(days, btn) {
   btn.classList.add('active');
   const changed = days !== currentRangeDays;
   currentRangeDays = days;
-  if (changed) {
-    btn.disabled = true;
+  if (!changed) { buildTrendChart(); return; }
+
+  // Disable all range buttons and show overlay while loading
+  document.querySelectorAll('.range-btn').forEach(b => b.disabled = true);
+  const overlay = document.getElementById('range-overlay');
+  const overlayText = document.getElementById('range-overlay-text');
+  overlay.classList.add('show');
+
+  try {
     // Clear npm entries for old range; registry entries stay (range-independent)
     for (const p of NPM_PKGS) delete trendStore[p.name];
 
@@ -969,20 +985,28 @@ async function setRange(days, btn) {
     if (npmCached) {
       Object.assign(trendStore, npmCached.value);
       setStatus('cached', `Cached · ${fmtAge(npmCached.ageMs)}`);
+      overlayText.textContent = 'Restoring from cache…';
     } else {
       setStatus('loading', 'Loading…');
+      const label = days === 28 ? '4 weeks' : days === 90 ? '13 weeks' : days === 180 ? '26 weeks' : '52 weeks';
+      overlayText.textContent = `Fetching ${label} of data…`;
       const pkgsToFetch = NPM_PKGS.filter(p => !hiddenPkgs.has(p.name));
       await fetchNpmRange(days, pkgsToFetch);
       saveNpmCache(days);
       setStatus('live', `Live · ${new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`);
     }
 
-    btn.disabled = false;
     const npmCount = NPM_PKGS.filter(p => trendStore[p.name]).length;
     document.getElementById('trend-sub').textContent =
       `${npmCount} packages · npm API · ${dateRange(days).start} → ${dateRange(days).end} · current week partial (${((new Date().getDay()+6)%7)+1}/7 days, dashed)`;
+    buildTrendChart();
+  } catch(err) {
+    console.error('setRange error:', err);
+    setStatus('error', 'Failed to load');
+  } finally {
+    overlay.classList.remove('show');
+    document.querySelectorAll('.range-btn').forEach(b => b.disabled = false);
   }
-  buildTrendChart();
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
