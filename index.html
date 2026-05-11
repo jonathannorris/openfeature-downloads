@@ -694,8 +694,10 @@ async function fetchAll(forceRefresh = false) {
 
   try {
     if (npmGot > 0) {
-      buildTrendChart();
+      // Show canvas BEFORE building — Chart.js measures canvas dimensions on init,
+      // and gets 0px width if the canvas is still display:none (happens instantly on cache hit)
       showTrendChart();
+      buildTrendChart();
       if (fromCache) {
         setStatus('cached', `Cached · ${fmtAge(cacheAgeMs)}`);
       } else {
