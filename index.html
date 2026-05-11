@@ -170,9 +170,9 @@
       </div>
       <div class="range-btns">
         <button class="range-btn" id="rb-4w"  onclick="setRange(28,  this)" disabled>4w</button>
-        <button class="range-btn active" id="rb-13w" onclick="setRange(90,  this)" disabled>13w</button>
+        <button class="range-btn" id="rb-13w" onclick="setRange(90,  this)" disabled>13w</button>
         <button class="range-btn" id="rb-26w" onclick="setRange(180, this)" disabled>26w</button>
-        <button class="range-btn" id="rb-52w" onclick="setRange(365, this)" disabled>52w</button>
+        <button class="range-btn active" id="rb-52w" onclick="setRange(365, this)" disabled>52w</button>
         <div class="scale-sep"></div>
         <button class="scale-btn active" id="sb-linear" onclick="setScale('linear',this)">Linear</button>
         <button class="scale-btn" id="sb-log"    onclick="setScale('log',this)">Log</button>
@@ -348,7 +348,7 @@ function pkgColor(n) { return PKG_COLORS[n] || '#64748b'; }
 // State — all empty on load
 // ─────────────────────────────────────────────────────────────────────────────
 let trendStore = {};   // { pkgName: { 'YYYY-MM-DD' (Monday): weeklyTotal } }
-let currentRangeDays = 90;
+let currentRangeDays = 365;
 let currentScale = 'linear';
 let hiddenPkgs = new Set(NPM_PKGS.filter(p => p.type !== 'core').map(p => p.name));
 let state = { nuget: [], ruby: [], php: [], flagd: null };
