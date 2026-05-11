@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OpenFeature Downloads</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #f1f5f9; color: #1e293b; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px; min-height: 100vh; }
+    .dash { max-width: 1160px; margin: 0 auto; padding: 16px 20px 32px; }
+
+    /* Header */
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
+    .header-left { display: flex; align-items: center; gap: 10px; }
+    .header-left h1 { font-size: 1.15rem; font-weight: 700; }
+    .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .btn-outline { background: transparent; color: #7c3aed; border: 1.5px solid #7c3aed; padding: 4px 11px; border-radius: 6px; cursor: pointer; font-size: 0.75rem; font-weight: 600; transition: all .15s; white-space: nowrap; }
+    .btn-outline:hover { background: #f5f3ff; }
+    .btn-outline:disabled { border-color: #c4b5fd; color: #c4b5fd; cursor: not-allowed; }
+
+    /* Status pill */
+    .data-status { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 20px; font-size: 0.65rem; font-weight: 600; }
+    .data-status.loading { background: #f1f5f9; color: #64748b; }
+    .data-status.live    { background: #d1fae5; color: #065f46; }
+    .data-status.cached  { background: #fef9c3; color: #854d0e; }
+    .data-status.error   { background: #fef2f2; color: #991b1b; }
+    .data-status .dot { width: 6px; height: 6px; border-radius: 50%; }
+    .data-status.live .dot { background: #10b981; animation: pulse 2s infinite; }
+    .data-status.error .dot { background: #ef4444; }
+    @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.4} }
+
+    /* Error banner */
+    .error-banner { background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; font-size: 0.75rem; color: #991b1b; display: none; }
+    .error-banner.show { display: block; }
+
+    .panel { display: block; }
+    .section-heading { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: #94a3b8; margin: 20px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #e2e8f0; }
+
+    /* Chart boxes */
+    .box { background: #fff; border-radius: 10px; border: 1px solid #e2e8f0; padding: 16px; margin-bottom: 14px; }
+    .box-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; gap: 10px; flex-wrap: wrap; }
+    .box-title { font-size: 0.8rem; font-weight: 600; color: #475569; }
+    .box-sub   { font-size: 0.68rem; color: #94a3b8; margin-top: 2px; }
+    .chart-wrap { position: relative; }
+
+    /* Loading state inside chart */
+    .chart-loading {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 12px; height: 380px; color: #94a3b8;
+    }
+    .chart-loading.mini { height: 110px; }
+    .chart-loading-text { font-size: 0.78rem; font-weight: 500; }
+    .chart-loading-sub  { font-size: 0.68rem; opacity: .7; }
+
+    /* Range selector + scale toggle */
+    .range-btns { display: flex; gap: 4px; flex-shrink: 0; flex-wrap: wrap; }
+    .range-btn { background: #f8fafc; border: 1px solid #e2e8f0; color: #64748b; padding: 3px 9px; border-radius: 5px; cursor: pointer; font-size: 0.72rem; font-weight: 600; transition: all .12s; }
+    .range-btn:hover { border-color: #7c3aed; color: #7c3aed; }
+    .range-btn.active { background: #7c3aed; border-color: #7c3aed; color: #fff; }
+    .range-btn:disabled { opacity: .45; cursor: not-allowed; }
+    .scale-sep { width: 1px; background: #e2e8f0; margin: 0 2px; }
+    .scale-btn { background: #f8fafc; border: 1px solid #e2e8f0; color: #64748b; padding: 3px 8px; border-radius: 5px; cursor: pointer; font-size: 0.68rem; font-weight: 600; transition: all .12s; }
+    .scale-btn:hover { border-color: #0d9488; color: #0d9488; }
+    .scale-btn.active { background: #0d9488; border-color: #0d9488; color: #fff; }
+
+    /* Legend */
+    .legend-wrap { margin-bottom: 10px; }
+    .legend { display: flex; gap: 6px; flex-wrap: wrap; }
+    .leg-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: 20px; font-size: 0.68rem; font-weight: 600;
+      cursor: pointer; border: 1.5px solid transparent; transition: all .12s; user-select: none; white-space: nowrap;
+    }
+    .leg-pill.active   { border-color: currentColor; }
+    .leg-pill.inactive { opacity: .38; filter: grayscale(.6); }
+    .leg-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+    /* Note bar */
+    .note { display: flex; align-items: center; gap: 6px; background: #f5f3ff; border-left: 3px solid #7c3aed; border-radius: 0 6px 6px 0; padding: 6px 10px; margin-bottom: 12px; font-size: 0.72rem; color: #6d28d9; }
+
+    /* Table */
+    .tbl-wrap { background: #fff; border-radius: 10px; border: 1px solid #e2e8f0; overflow: hidden; }
+    table.tbl { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+    table.tbl thead { background: #f8fafc; }
+    table.tbl th { text-align: left; padding: 8px 12px; color: #64748b; font-weight: 600; border-bottom: 1px solid #e2e8f0; font-size: 0.72rem; text-transform: uppercase; letter-spacing: .04em; }
+    table.tbl td { padding: 7px 12px; border-bottom: 1px solid #f1f5f9; color: #334155; }
+    table.tbl tr:last-child td { border-bottom: none; }
+    table.tbl tr:hover td { background: #f8fafc; }
+    .pkg  { font-family: 'SFMono-Regular', Consolas, monospace; color: #1e293b; font-size: 0.74rem; }
+    .num  { font-family: 'SFMono-Regular', Consolas, monospace; text-align: right; font-variant-numeric: tabular-nums; }
+    .badge { display: inline-block; padding: 1px 7px; border-radius: 9999px; font-size: 0.62rem; font-weight: 700; text-transform: uppercase; }
+    .badge.core     { background: #ede9fe; color: #6d28d9; }
+    .badge.provider { background: #ccfbf1; color: #0f766e; }
+    .badge.hook     { background: #fef3c7; color: #b45309; }
+    .badge.tool     { background: #e0f2fe; color: #0369a1; }
+    .na { color: #cbd5e1; }
+    .delta-up   { color: #059669; font-weight: 600; }
+    .delta-down { color: #dc2626; font-weight: 600; }
+    .delta-flat { color: #94a3b8; }
+
+    /* Grid */
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 600px) { .grid2 { grid-template-columns: 1fr; } }
+
+    /* Spinner */
+    .spin { display: inline-block; width: 22px; height: 22px; border: 2.5px solid #e2e8f0; border-top-color: #7c3aed; border-radius: 50%; animation: spin .7s linear infinite; }
+    .spin.sm { width: 14px; height: 14px; border-width: 2px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+<div class="dash">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-left">
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+        <rect width="28" height="28" rx="7" fill="#7c3aed"/>
+        <path d="M7 9h14M7 14h9M7 19h11" stroke="white" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="21" cy="14" r="3" fill="#c4b5fd" stroke="white" stroke-width="1.5"/>
+      </svg>
+      <h1>OpenFeature Downloads</h1>
+    </div>
+    <div class="header-right">
+      <div class="data-status loading" id="data-status">
+        <span class="dot" style="background:#94a3b8"></span>
+        <span id="status-text">Loading…</span>
+      </div>
+      <button class="btn-outline" id="refresh-btn" onclick="fetchAll(true)" disabled>↻ Refresh</button>
+    </div>
+  </div>
+
+  <div class="error-banner" id="error-banner"></div>
+
+  <!-- Registry totals -->
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px">
+    <div class="box" style="padding:12px 14px">
+      <div style="font-size:.65rem;text-transform:uppercase;letter-spacing:.05em;color:#94a3b8;font-weight:600;margin-bottom:3px">.NET / NuGet all-time</div>
+      <div id="kpi-nuget" style="font-size:1.4rem;font-weight:700;color:#512bd4">—</div>
+      <div style="font-size:.68rem;color:#64748b;margin-top:2px">total downloads</div>
+    </div>
+    <div class="box" style="padding:12px 14px">
+      <div style="font-size:.65rem;text-transform:uppercase;letter-spacing:.05em;color:#94a3b8;font-weight:600;margin-bottom:3px">PHP / Packagist all-time</div>
+      <div id="kpi-php" style="font-size:1.4rem;font-weight:700;color:#777bb4">—</div>
+      <div style="font-size:.68rem;color:#64748b;margin-top:2px">total downloads</div>
+    </div>
+    <div class="box" style="padding:12px 14px">
+      <div style="font-size:.65rem;text-transform:uppercase;letter-spacing:.05em;color:#94a3b8;font-weight:600;margin-bottom:3px">Ruby / RubyGems all-time</div>
+      <div id="kpi-ruby" style="font-size:1.4rem;font-weight:700;color:#cc342d">—</div>
+      <div style="font-size:.68rem;color:#64748b;margin-top:2px">total downloads</div>
+    </div>
+  </div>
+
+  <!-- Weekly Trend -->
+  <div class="box">
+    <div class="box-header">
+      <div>
+        <div class="box-title">npm Weekly Downloads</div>
+        <div class="box-sub" id="trend-sub">22 packages · fetching from npm API…</div>
+      </div>
+      <div class="range-btns">
+        <button class="range-btn" id="rb-4w"  onclick="setRange(28,  this)" disabled>4w</button>
+        <button class="range-btn active" id="rb-13w" onclick="setRange(90,  this)" disabled>13w</button>
+        <button class="range-btn" id="rb-26w" onclick="setRange(180, this)" disabled>26w</button>
+        <button class="range-btn" id="rb-52w" onclick="setRange(365, this)" disabled>52w</button>
+        <div class="scale-sep"></div>
+        <button class="scale-btn active" id="sb-linear" onclick="setScale('linear',this)">Linear</button>
+        <button class="scale-btn" id="sb-log"    onclick="setScale('log',this)">Log</button>
+      </div>
+    </div>
+    <div class="legend-wrap"><div class="legend" id="trend-legend"></div></div>
+    <div class="chart-wrap" id="trend-chart-wrap">
+      <div class="chart-loading" id="trend-loading">
+        <div class="spin"></div>
+        <div>
+          <div class="chart-loading-text">Fetching npm download data…</div>
+          <div class="chart-loading-sub">Calling api.npmjs.org for 6 core SDKs…</div>
+        </div>
+      </div>
+      <canvas id="ch-trend" style="display:none;height:380px"></canvas>
+    </div>
+  </div>
+
+  <div class="tbl-wrap" id="trend-tbl-wrap" style="display:none">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>Package</th>
+          <th>Type</th>
+          <th style="text-align:right">Latest weekly</th>
+          <th style="text-align:right">Period start</th>
+          <th style="text-align:right">Growth</th>
+        </tr>
+      </thead>
+      <tbody id="tb-growth"></tbody>
+    </table>
+  </div>
+
+  <!-- NuGet -->
+  <div class="section-heading">.NET / NuGet</div>
+  <div class="box">
+    <div class="box-title">NuGet Packages — all-time downloads</div>
+    <div class="chart-wrap" id="nuget-chart-wrap">
+      <div class="chart-loading mini" id="nuget-loading">
+        <div class="spin sm"></div>
+        <div class="chart-loading-text">Fetching from NuGet API…</div>
+      </div>
+      <canvas id="ch-nuget" style="display:none;height:260px"></canvas>
+    </div>
+  </div>
+  <div class="tbl-wrap" id="nuget-tbl-wrap" style="display:none">
+    <table class="tbl">
+      <thead><tr><th>Package</th><th>Type</th><th style="text-align:right">Total Downloads</th></tr></thead>
+      <tbody id="tb-nuget"></tbody>
+    </table>
+  </div>
+
+  <!-- Ruby -->
+  <div class="section-heading">Ruby / RubyGems</div>
+  <div class="box">
+    <div class="box-title" id="ruby-title">openfeature-sdk — all-time downloads</div>
+    <div class="chart-wrap" id="ruby-chart-wrap">
+      <div class="chart-loading mini" id="ruby-loading">
+        <div class="spin sm"></div>
+        <div class="chart-loading-text">Fetching from RubyGems…</div>
+      </div>
+      <canvas id="ch-ruby" style="display:none;height:160px"></canvas>
+    </div>
+  </div>
+
+  <!-- PHP -->
+  <div class="section-heading">PHP / Packagist</div>
+  <div class="box">
+    <div class="box-title" id="php-title">open-feature/sdk — all-time downloads</div>
+    <div class="chart-wrap" id="php-chart-wrap">
+      <div class="chart-loading mini" id="php-loading">
+        <div class="spin sm"></div>
+        <div class="chart-loading-text">Fetching from Packagist…</div>
+      </div>
+      <canvas id="ch-php" style="display:none;height:160px"></canvas>
+    </div>
+  </div>
+
+  <!-- flagd -->
+  <div class="section-heading">flagd / GitHub Releases</div>
+  <div class="box">
+    <div id="flagd-content">
+      <div class="chart-loading mini" id="flagd-loading">
+        <div class="spin sm"></div>
+        <div class="chart-loading-text">Fetching from GitHub…</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+// Config
+// ─────────────────────────────────────────────────────────────────────────────
+const NPM_PKGS = [
+  { name: '@openfeature/server-sdk',                   type: 'core'     },
+  { name: '@openfeature/core',                         type: 'core'     },
+  { name: '@openfeature/web-sdk',                      type: 'core'     },
+  { name: '@openfeature/react-sdk',                    type: 'core'     },
+  { name: '@openfeature/nestjs-sdk',                   type: 'core'     },
+  { name: '@openfeature/angular-sdk',                  type: 'core'     },
+  { name: '@openfeature/flagd-provider',               type: 'provider' },
+  { name: '@openfeature/flagd-web-provider',           type: 'provider' },
+  { name: '@openfeature/ofrep-provider',               type: 'provider' },
+  { name: '@openfeature/ofrep-web-provider',           type: 'provider' },
+  { name: '@openfeature/multi-provider',               type: 'provider' },
+  { name: '@openfeature/multi-provider-web',           type: 'provider' },
+  { name: '@openfeature/open-telemetry-hooks',         type: 'hook'     },
+  { name: '@openfeature/go-feature-flag-provider',     type: 'provider' },
+  { name: '@openfeature/go-feature-flag-web-provider', type: 'provider' },
+  { name: '@openfeature/config-cat-provider',          type: 'provider' },
+  { name: '@openfeature/config-cat-web-provider',      type: 'provider' },
+  { name: '@openfeature/flagsmith-provider',           type: 'provider' },
+  { name: '@openfeature/flagsmith-client-provider',    type: 'provider' },
+  { name: '@openfeature/flipt-provider',               type: 'provider' },
+  { name: '@openfeature/flipt-web-provider',           type: 'provider' },
+  { name: '@openfeature/growthbook-provider',          type: 'provider' },
+  { name: '@openfeature/launchdarkly-client-provider', type: 'provider' },
+];
+
+const NUGET_PKGS = [
+  { name: 'OpenFeature',                              type: 'core'     },
+  { name: 'OpenFeature.Contrib.Hooks.Otel',           type: 'hook'     },
+  { name: 'OpenFeature.Hosting',                      type: 'tool'     },
+  { name: 'OpenFeature.Contrib.Providers.Flagd',      type: 'provider' },
+  { name: 'OpenFeature.Contrib.Providers.Flagsmith',  type: 'provider' },
+  { name: 'OpenFeature.Contrib.Providers.Flipt',      type: 'provider' },
+  { name: 'OpenFeature.Contrib.Providers.ConfigCat',  type: 'provider' },
+  { name: 'OpenFeature.Providers.GOFeatureFlag',      type: 'provider' },
+  { name: 'OpenFeature.Providers.Ofrep',              type: 'provider' },
+  { name: 'OpenFeature.Contrib.Providers.EnvVar',     type: 'provider' },
+];
+
+const REGISTRY_PKGS = [
+  { key: 'nuget:OpenFeature',       label: '.NET SDK',  registry: 'nuget', type: 'core' },
+  { key: 'php:open-feature/sdk',    label: 'PHP SDK',   registry: 'php',   type: 'core' },
+  { key: 'gem:openfeature-sdk',     label: 'Ruby SDK',  registry: 'gem',   type: 'core' },
+];
+
+const PKG_COLORS = {
+  '@openfeature/server-sdk':                   '#7c3aed',
+  '@openfeature/core':                         '#a855f7',
+  '@openfeature/web-sdk':                      '#0d9488',
+  '@openfeature/react-sdk':                    '#d97706',
+  '@openfeature/nestjs-sdk':                   '#2563eb',
+  '@openfeature/angular-sdk':                  '#dc2626',
+  '@openfeature/flagd-provider':               '#059669',
+  '@openfeature/flagd-web-provider':           '#0891b2',
+  '@openfeature/ofrep-provider':               '#7c3aed88',
+  '@openfeature/ofrep-web-provider':           '#0d948888',
+  '@openfeature/multi-provider':               '#9333ea',
+  '@openfeature/multi-provider-web':           '#8b5cf6',
+  '@openfeature/open-telemetry-hooks':         '#ea580c',
+  '@openfeature/go-feature-flag-provider':     '#16a34a',
+  '@openfeature/go-feature-flag-web-provider': '#15803d',
+  '@openfeature/config-cat-provider':          '#b45309',
+  '@openfeature/config-cat-web-provider':      '#92400e',
+  '@openfeature/flagsmith-provider':           '#be185d',
+  '@openfeature/flagsmith-client-provider':    '#9d174d',
+  '@openfeature/flipt-provider':               '#0f766e',
+  '@openfeature/flipt-web-provider':           '#0e7490',
+  '@openfeature/growthbook-provider':          '#4d7c0f',
+  '@openfeature/launchdarkly-client-provider': '#1d4ed8',
+  'nuget:OpenFeature':    '#512bd4',
+  'php:open-feature/sdk': '#777bb4',
+  'gem:openfeature-sdk':  '#cc342d',
+};
+function pkgColor(n) { return PKG_COLORS[n] || '#64748b'; }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// State — all empty on load
+// ─────────────────────────────────────────────────────────────────────────────
+let trendStore = {};   // { pkgName: { 'YYYY-MM-DD' (Monday): weeklyTotal } }
+let currentRangeDays = 90;
+let currentScale = 'linear';
+let hiddenPkgs = new Set(NPM_PKGS.filter(p => p.type !== 'core').map(p => p.name));
+let state = { nuget: [], ruby: [], php: [], flagd: null };
+const charts = {};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Cache helpers  (localStorage, keyed by range)
+// ─────────────────────────────────────────────────────────────────────────────
+const CACHE_TTL_NPM = 60 * 60 * 1000;        // 1 hour — npm data
+const CACHE_TTL_REG = 6  * 60 * 60 * 1000;   // 6 hours — registry + flagd
+
+function cacheSet(key, value) {
+  try { localStorage.setItem(key, JSON.stringify({ ts: Date.now(), v: value })); } catch(e) {}
+}
+function cacheGet(key, ttl) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const p = JSON.parse(raw);
+    if (Date.now() - p.ts > ttl) return null;
+    return { value: p.v, ageMs: Date.now() - p.ts };
+  } catch(e) { return null; }
+}
+function cacheClear(key) { try { localStorage.removeItem(key); } catch(e) {} }
+function fmtAge(ms) {
+  const m = Math.round(ms / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m}m ago`;
+  return `${Math.floor(m / 60)}h ${m % 60}m ago`;
+}
+
+// Persist the npm portion of trendStore for the current range
+function saveNpmCache(days) {
+  const snap = {};
+  NPM_PKGS.forEach(p => { if (trendStore[p.name]) snap[p.name] = trendStore[p.name]; });
+  if (Object.keys(snap).length) cacheSet(`of_npm_${days}`, snap);
+}
+// Persist registry trend entries + state arrays
+function saveRegistryCache() {
+  const snap = {};
+  REGISTRY_PKGS.forEach(r => { if (trendStore[r.key]) snap[r.key] = trendStore[r.key]; });
+  cacheSet('of_registry', {
+    trend: snap,
+    state: { nuget: state.nuget, ruby: state.ruby, php: state.php, flagd: state.flagd },
+  });
+}
+// Restore KPI displays from state arrays
+function restoreKpis() {
+  const main = state.nuget?.find(p => p.name === 'OpenFeature');
+  if (main?.downloads)      document.getElementById('kpi-nuget').textContent = fmt(main.downloads);
+  if (state.php?.[0]?.downloads)  document.getElementById('kpi-php').textContent  = fmt(state.php[0].downloads);
+  if (state.ruby?.[0]?.downloads) document.getElementById('kpi-ruby').textContent = fmt(state.ruby[0].downloads);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Helpers
+// ─────────────────────────────────────────────────────────────────────────────
+function fmt(n) {
+  if (!n && n !== 0) return '—';
+  if (n >= 1e6) return (n/1e6).toFixed(1)+'M';
+  if (n >= 1e3) return (n/1e3).toFixed(1)+'k';
+  return n.toLocaleString();
+}
+function shortName(n) {
+  const reg = REGISTRY_PKGS.find(r => r.key === n);
+  if (reg) return reg.label;
+  return n.replace('@openfeature/','').replace('openfeature-','').replace('OpenFeature.','');
+}
+function badgeHtml(t) { return `<span class="badge ${t}">${t}</span>`; }
+function destroyChart(id) { if (charts[id]) { charts[id].destroy(); delete charts[id]; } }
+
+const AXIS = { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: '#f1f5f9' } };
+
+function dateRange(days) {
+  const pad = n => String(n).padStart(2,'0');
+  const f   = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  const end = new Date(), start = new Date();
+  start.setDate(start.getDate() - days);
+  return { start: f(start), end: f(end) };
+}
+
+// Monday-keyed week bucket for a given date string
+function mondayKey(dayStr) {
+  const d = new Date(dayStr + 'T00:00:00');
+  if (isNaN(d.getTime())) return null; // guard against invalid dates
+  const diff = (d.getDay() + 6) % 7; // days since Monday
+  const mon  = new Date(d);
+  mon.setDate(d.getDate() - diff);
+  return mon.toISOString().slice(0, 10);
+}
+
+function getWeeksForRange(days) {
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - days);
+  const cutStr = cutoff.toISOString().slice(0, 10);
+  const allKeys = new Set();
+  for (const wmap of Object.values(trendStore)) Object.keys(wmap).forEach(k => allKeys.add(k));
+  return [...allKeys].filter(k => k >= cutStr).sort();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Loading state helpers
+// ─────────────────────────────────────────────────────────────────────────────
+function showTrendChart() {
+  document.getElementById('trend-loading').style.display = 'none';
+  document.getElementById('ch-trend').style.display = 'block';
+  document.getElementById('trend-tbl-wrap').style.display = 'block';
+  document.querySelectorAll('.range-btn').forEach(b => b.disabled = false);
+}
+function showNugetChart() {
+  document.getElementById('nuget-loading').style.display = 'none';
+  document.getElementById('ch-nuget').style.display = 'block';
+  document.getElementById('nuget-tbl-wrap').style.display = 'block';
+}
+function showMiniChart(prefix) {
+  document.getElementById(prefix + '-loading').style.display = 'none';
+  document.getElementById('ch-' + prefix).style.display = 'block';
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Fetch
+// ─────────────────────────────────────────────────────────────────────────────
+// Try direct fetch first; if CORS blocks it (file:// origin), retry via proxy
+const CORS_PROXY = 'https://corsproxy.io/?url=';
+
+async function apiFetch(url) {
+  // Direct attempt
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    if (r.ok) return await r.json();
+  } catch(e) {
+    // Fall through to proxy on network/CORS errors
+    if (!e.message?.includes('fetch') && !e.message?.includes('Failed') && !e.name?.includes('Abort')) {
+      console.warn('apiFetch direct failed:', url, e?.message);
+    }
+  }
+  // CORS proxy fallback (handles file:// and blocked origins)
+  try {
+    const r = await fetch(CORS_PROXY + encodeURIComponent(url), { signal: AbortSignal.timeout(12000) });
+    if (r.ok) return await r.json();
+  } catch(e) {
+    console.warn('apiFetch proxy failed:', url, e?.message);
+  }
+  return null;
+}
+
+async function fetchNpmRange(days, pkgs = NPM_PKGS) {
+  const { start, end } = dateRange(days);
+
+  // Fetch only the requested packages in parallel
+  const results = await Promise.all(
+    pkgs.map(p =>
+      apiFetch(`https://api.npmjs.org/downloads/range/${start}:${end}/${encodeURIComponent(p.name)}`)
+    )
+  );
+
+  let got = 0;
+  pkgs.forEach((p, i) => {
+    const r = results[i];
+    if (!r?.downloads?.length) return;
+    const weeks = {};
+    for (const day of r.downloads) {
+      const key = mondayKey(day.day);
+      weeks[key] = (weeks[key] || 0) + day.downloads;
+    }
+    trendStore[p.name] = weeks;
+    got++;
+  });
+  return got;
+}
+
+// Map 'YYYY-MM' to the Monday of the week containing the 15th of that month
+// (mid-month anchor keeps monthly dots evenly spaced on the weekly x-axis)
+function midMonthKey(yearMonth) {
+  return mondayKey(yearMonth + '-15');
+}
+
+// Plant a single current-week data point for a registry package into trendStore
+function plantWeeklyEstimate(key, weeklyEstimate) {
+  if (!weeklyEstimate || weeklyEstimate <= 0) return;
+  const thisMonday = mondayKey(new Date().toISOString().slice(0, 10));
+  const lastMonday = new Date(thisMonday + 'T00:00:00');
+  lastMonday.setDate(lastMonday.getDate() - 7);
+  trendStore[key] = { [lastMonday.toISOString().slice(0, 10)]: Math.round(weeklyEstimate) };
+}
+
+// Plant monthly data points (array of {month:'YYYY-MM', downloads:N}) into trendStore
+function plantMonthlyData(key, monthlyPoints) {
+  if (!monthlyPoints?.length) return;
+  const store = {};
+  for (const { month, downloads } of monthlyPoints) {
+    const wk = midMonthKey(month);
+    if (wk && downloads > 0) store[wk] = Math.round(downloads);
+  }
+  if (Object.keys(store).length) trendStore[key] = store;
+}
+
+async function fetchNuget() {
+  const results = await Promise.all(
+    NUGET_PKGS.map(p =>
+      apiFetch(`https://azuresearch-usnc.nuget.org/query?q=packageid:${encodeURIComponent(p.name)}&prerelease=false&semVerLevel=2.0.0&take=1`)
+    )
+  );
+  state.nuget = NUGET_PKGS.map((p, i) => {
+    const match = results[i]?.data?.find(x => x.id.toLowerCase() === p.name.toLowerCase());
+    return { ...p, downloads: match?.totalDownloads || 0 };
+  });
+  const main = state.nuget.find(p => p.name === 'OpenFeature');
+  if (main?.downloads) {
+    document.getElementById('kpi-nuget').textContent = fmt(main.downloads);
+    // No public monthly history API — plant current weekly estimate only
+    const weeksLive = Math.round((Date.now() - new Date('2022-10-01').getTime()) / (7*24*3600*1000));
+    plantWeeklyEstimate('nuget:OpenFeature', main.downloads / weeksLive);
+  }
+}
+
+async function fetchRuby() {
+  const d = await apiFetch('https://rubygems.org/api/v1/gems/openfeature-sdk.json');
+  if (!d?.downloads) return;
+  state.ruby = [{ name: 'openfeature-sdk', type: 'core', downloads: d.downloads }];
+  document.getElementById('kpi-ruby').textContent = fmt(d.downloads);
+
+  // Try RubyGems monthly stats endpoint (undocumented but used by the website)
+  const stats = await apiFetch('https://rubygems.org/api/v1/downloads/openfeature-sdk.json');
+  // stats returns { version_downloads: N, total_downloads: N } — no monthly breakdown
+  // Try the versions endpoint for per-version download counts as a monthly proxy
+  const versions = await apiFetch('https://rubygems.org/api/v1/versions/openfeature-sdk.json');
+  if (Array.isArray(versions) && versions.length) {
+    // Each version has built_at (publish date) and downloads_count (all-time for that version)
+    // Group by month using built_at as approximate month anchor
+    const byMonth = {};
+    for (const v of versions) {
+      if (!v.built_at || !v.downloads_count) continue;
+      const month = v.built_at.slice(0, 7); // 'YYYY-MM'
+      byMonth[month] = (byMonth[month] || 0) + v.downloads_count;
+    }
+    const points = Object.entries(byMonth)
+      .map(([month, downloads]) => ({ month, downloads }))
+      .sort((a, b) => a.month.localeCompare(b.month));
+    if (points.length > 1) {
+      plantMonthlyData('gem:openfeature-sdk', points);
+      return;
+    }
+  }
+  // Fallback: single current-week estimate
+  const weeksLive = Math.round((Date.now() - new Date('2022-09-01').getTime()) / (7*24*3600*1000));
+  plantWeeklyEstimate('gem:openfeature-sdk', d.downloads / weeksLive);
+}
+
+async function fetchPhp() {
+  const d = await apiFetch('https://packagist.org/packages/open-feature/sdk.json');
+  const pkg = d?.package;
+  if (!pkg?.downloads?.total) return;
+  state.php = [{ name: 'open-feature/sdk', type: 'core', downloads: pkg.downloads.total }];
+  document.getElementById('kpi-php').textContent = fmt(pkg.downloads.total);
+
+  // Packagist stats endpoint — may return historical monthly data
+  // Real response shape: { downloads: { total: N, monthly: N, daily: N } }
+  // (not date-keyed history — Packagist doesn't expose that publicly)
+  // So we fall straight through to the weekly estimate fallback.
+  const stats = await apiFetch('https://packagist.org/packages/open-feature/sdk/stats.json');
+  if (stats?.downloads) {
+    let points = null;
+    // Only treat as monthly history if the keys look like dates (YYYY-MM or YYYY-MM-DD)
+    if (Array.isArray(stats.downloads)) {
+      const filtered = stats.downloads.filter(p => p.date && /^\d{4}-\d{2}/.test(String(p.date)) && p.downloads != null);
+      if (filtered.length > 1) {
+        points = filtered.map(p => ({ month: String(p.date).slice(0, 7), downloads: p.downloads }));
+      }
+    } else if (typeof stats.downloads === 'object') {
+      const dateKeyed = Object.entries(stats.downloads).filter(([k]) => /^\d{4}-\d{2}/.test(k));
+      if (dateKeyed.length > 1) {
+        points = dateKeyed.map(([k, v]) => ({ month: String(k).slice(0, 7), downloads: v }));
+      }
+    }
+    if (points?.length > 1) {
+      points.sort((a, b) => a.month.localeCompare(b.month));
+      plantMonthlyData('php:open-feature/sdk', points);
+      return;
+    }
+  }
+  // Fallback: use current monthly rate as a single weekly-estimate point
+  const weekly = pkg.downloads.monthly ? pkg.downloads.monthly / 4.33 : pkg.downloads.daily * 7;
+  plantWeeklyEstimate('php:open-feature/sdk', weekly);
+}
+
+async function fetchFlagd() {
+  const releases = await apiFetch('https://api.github.com/repos/open-feature/flagd/releases?per_page=100');
+  if (!Array.isArray(releases)) return;
+  let total = 0;
+  const rows = [];
+  for (const rel of releases) {
+    let t = 0;
+    for (const a of (rel.assets || [])) t += a.download_count || 0;
+    total += t;
+    if (rows.length < 15) rows.push({ tag: rel.tag_name, downloads: t, date: rel.published_at?.slice(0, 10) });
+  }
+  state.flagd = { total, releases: rows };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Main fetch orchestrator
+// ─────────────────────────────────────────────────────────────────────────────
+async function fetchAll(forceRefresh = false) {
+  const btn = document.getElementById('refresh-btn');
+  btn.disabled = true;
+  document.getElementById('error-banner').classList.remove('show');
+  setStatus('loading', 'Loading…');
+
+  let npmGot = 0;
+  let fromCache = false;
+  let cacheAgeMs = 0;
+
+  try {
+    // ── npm trend data ──────────────────────────────────────────────────────
+    const npmCached = !forceRefresh && cacheGet(`of_npm_${currentRangeDays}`, CACHE_TTL_NPM);
+    if (npmCached) {
+      Object.assign(trendStore, npmCached.value);
+      npmGot = Object.values(npmCached.value).filter(v => Object.keys(v).length > 0).length;
+      fromCache = true;
+      cacheAgeMs = npmCached.ageMs;
+    } else {
+      if (forceRefresh) cacheClear(`of_npm_${currentRangeDays}`);
+      const corePkgs = NPM_PKGS.filter(p => p.type === 'core');
+      npmGot = await fetchNpmRange(currentRangeDays, corePkgs);
+      if (npmGot > 0) saveNpmCache(currentRangeDays);
+    }
+
+    // ── registry + flagd data ────────────────────────────────────────────────
+    const regCached = !forceRefresh && cacheGet('of_registry', CACHE_TTL_REG);
+    if (regCached) {
+      Object.assign(trendStore, regCached.value.trend || {});
+      state = { ...state, ...regCached.value.state };
+      restoreKpis();
+    } else {
+      if (forceRefresh) cacheClear('of_registry');
+      await Promise.all([fetchNuget(), fetchRuby(), fetchPhp(), fetchFlagd()]);
+      saveRegistryCache();
+    }
+  } catch(err) {
+    console.error('fetchAll error:', err);
+  }
+
+  try {
+    if (npmGot > 0) {
+      buildTrendChart();
+      showTrendChart();
+      if (fromCache) {
+        setStatus('cached', `Cached · ${fmtAge(cacheAgeMs)}`);
+      } else {
+        setStatus('live', `Live · ${new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`);
+      }
+    } else {
+      setStatus('error', 'npm API unreachable');
+      document.getElementById('error-banner').textContent =
+        '⚠️ Could not reach api.npmjs.org. This may be a CORS issue when opening as a local file — try hosting the file or use a local server.';
+      document.getElementById('error-banner').classList.add('show');
+      document.getElementById('trend-loading').innerHTML =
+        '<div style="color:#dc2626;font-size:.78rem">Failed to load — see error above</div>';
+    }
+  } catch(err) {
+    console.error('buildTrendChart error:', err);
+    setStatus('error', 'Render error');
+    document.getElementById('error-banner').textContent =
+      `⚠️ Chart render error: ${err?.message || err}. Check the browser console for details.`;
+    document.getElementById('error-banner').classList.add('show');
+    document.getElementById('trend-loading').innerHTML =
+      '<div style="color:#dc2626;font-size:.78rem">Render failed — see error above</div>';
+  }
+
+  try { buildNuget(); } catch(e) { console.error('buildNuget error:', e); }
+  try { buildOther(); } catch(e) { console.error('buildOther error:', e); }
+  btn.disabled = false;
+  const today = new Date();
+  const daysIntoWeek = (today.getDay() + 6) % 7; // 0=Mon … 6=Sun
+  const pkgCount = NPM_PKGS.filter(p => trendStore[p.name]).length;
+  document.getElementById('trend-sub').textContent =
+    `${pkgCount} packages · npm API · ${dateRange(currentRangeDays).start} → ${dateRange(currentRangeDays).end} · current week partial (${daysIntoWeek + 1}/7 days, dashed)`;
+}
+
+function setStatus(type, text) {
+  const el = document.getElementById('data-status');
+  el.className = 'data-status ' + type;
+  const dot = type === 'live'   ? '#10b981'
+            : type === 'error'  ? '#ef4444'
+            : type === 'cached' ? '#ca8a04'
+            : '#94a3b8';
+  el.innerHTML = `<span class="dot" style="background:${dot}"></span><span>${text}</span>`;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Build trend chart
+// ─────────────────────────────────────────────────────────────────────────────
+function buildTrendChart() {
+  destroyChart('ch-trend');
+  const weeks = getWeeksForRange(currentRangeDays);
+  if (!weeks.length) return;
+
+  const allPkgKeys = [
+    ...NPM_PKGS.map(p => p.name),
+    ...REGISTRY_PKGS.map(r => r.key),
+  ];
+  const pkgsWithData = allPkgKeys.filter(pkg =>
+    weeks.some(w => (trendStore[pkg]?.[w] || 0) > 0)
+  );
+
+  const pkgType = key => {
+    const reg = REGISTRY_PKGS.find(r => r.key === key);
+    if (reg) return reg.type;
+    return NPM_PKGS.find(p => p.name === key)?.type || 'provider';
+  };
+  pkgsWithData.sort((a, b) => {
+    const aCore = pkgType(a) === 'core' ? 0 : 1;
+    const bCore = pkgType(b) === 'core' ? 0 : 1;
+    if (aCore !== bCore) return aCore - bCore; // cores first
+    // Within same group, sort by peak downloads descending
+    const pa = Math.max(...weeks.map(w => trendStore[a]?.[w] || 0));
+    const pb = Math.max(...weeks.map(w => trendStore[b]?.[w] || 0));
+    return pb - pa;
+  });
+
+  const labels = weeks.map(w => {
+    const d = new Date(w + 'T00:00:00');
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  });
+
+  const thisMonday = mondayKey(new Date().toISOString().slice(0, 10));
+  const hasPartial = weeks.includes(thisMonday);
+
+  const datasets = pkgsWithData.map(pkg => {
+    const isReg  = !!REGISTRY_PKGS.find(r => r.key === pkg);
+    const data   = weeks.map(w => trendStore[pkg]?.[w] ?? null);
+    // Segment: solid for complete weeks, dashed for current partial week
+    const segment = hasPartial ? {
+      borderDash: ctx => {
+        // ctx.p1DataIndex is the end point of the segment
+        return ctx.p1DataIndex === weeks.length - 1 ? [5, 4] : [];
+      },
+      borderColor: ctx => {
+        return ctx.p1DataIndex === weeks.length - 1
+          ? pkgColor(pkg) + '99'
+          : pkgColor(pkg);
+      },
+    } : undefined;
+    return {
+      label: pkg,
+      data,
+      borderColor: pkgColor(pkg),
+      backgroundColor: pkgColor(pkg) + '15',
+      fill: false,
+      tension: 0.25,
+      segment,
+      pointRadius: isReg ? 8 : (weeks.length > 26 ? 0 : 3),
+      pointStyle: isReg ? 'rectRot' : 'circle',
+      pointHoverRadius: isReg ? 10 : 4,
+      borderWidth: pkg === '@openfeature/server-sdk' ? 2.5 : 1.5,
+      hidden: hiddenPkgs.has(pkg),
+      spanGaps: true,
+    };
+  });
+
+  // Legend shows ALL packages (including hidden npm providers not yet fetched)
+  const allLegendKeys = [
+    ...NPM_PKGS.map(p => p.name),
+    ...REGISTRY_PKGS.map(r => r.key),
+  ];
+  // Sort legend same as chart: cores first, then by peak downloads (unfetched last within group)
+  allLegendKeys.sort((a, b) => {
+    const aCore = pkgType(a) === 'core' ? 0 : 1;
+    const bCore = pkgType(b) === 'core' ? 0 : 1;
+    if (aCore !== bCore) return aCore - bCore;
+    const pa = Math.max(0, ...weeks.map(w => trendStore[a]?.[w] || 0));
+    const pb = Math.max(0, ...weeks.map(w => trendStore[b]?.[w] || 0));
+    return pb - pa;
+  });
+  buildLegend(allLegendKeys);
+
+  const ctx = document.getElementById('ch-trend')?.getContext('2d');
+  if (!ctx) return;
+  document.getElementById('ch-trend').style.height = '380px';
+
+  charts['ch-trend'] = new Chart(ctx, {
+    type: 'line',
+    data: { labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { intersect: false, mode: 'index' },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: c => {
+              if (c.raw === null) return null;
+              const isReg = !!REGISTRY_PKGS.find(r => r.key === c.dataset.label);
+              const unit  = isReg ? '/mo' : '/wk';
+              return ` ${shortName(c.dataset.label)}: ${c.raw.toLocaleString()}${unit}`;
+            },
+          },
+          filter: i => i.raw !== null,
+        },
+      },
+      scales: {
+        x: { ...AXIS, ticks: { ...AXIS.ticks, maxTicksLimit: 13 } },
+        y: {
+          ...AXIS,
+          type: currentScale === 'log' ? 'logarithmic' : 'linear',
+          ticks: { ...AXIS.ticks, callback: v => fmt(v) },
+          beginAtZero: currentScale === 'linear',
+        },
+      },
+    },
+  });
+
+  buildGrowthTable(pkgsWithData, weeks);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Legend
+// ─────────────────────────────────────────────────────────────────────────────
+function buildLegend(allPkgKeys) {
+  const el = document.getElementById('trend-legend');
+  el.innerHTML = allPkgKeys.map(pkg => {
+    const color   = pkgColor(pkg);
+    const active  = !hiddenPkgs.has(pkg);
+    const regPkg  = REGISTRY_PKGS.find(r => r.key === pkg);
+    const npmPkg  = NPM_PKGS.find(p => p.name === pkg);
+    const type    = regPkg ? regPkg.registry : (npmPkg?.type || 'core');
+    const hasData = Object.keys(trendStore[pkg] || {}).length > 0;
+    const pts     = regPkg ? Object.keys(trendStore[pkg] || {}).length : null;
+    // For registry packages show how many monthly data points exist
+    const note    = regPkg ? (pts > 1 ? ` ·${pts}mo` : pts === 1 ? ' ·1pt' : '') : '';
+    // For npm packages not yet fetched, show a subtle "·load" hint
+    const fetchHint = (npmPkg && !hasData && !active) ? ' ·load' : '';
+    const safe    = pkg.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+    return `<span class="leg-pill ${active?'active':'inactive'}" data-pkg="${pkg.replace(/"/g,'&quot;')}" style="color:${color};background:${color}12" onclick="togglePkg('${safe}')">
+      <span class="leg-dot" style="background:${color}"></span>
+      ${shortName(pkg)}<span style="opacity:.6;font-size:.62rem;margin-left:2px">(${type}${note}${fetchHint})</span>
+    </span>`;
+  }).join('');
+}
+
+async function togglePkg(pkg) {
+  const enabling = hiddenPkgs.has(pkg);
+  if (enabling) hiddenPkgs.delete(pkg);
+  else hiddenPkgs.add(pkg);
+
+  // If enabling an npm package that has no data yet, load it (from cache or fetch)
+  const isNpmPkg = NPM_PKGS.some(p => p.name === pkg);
+  if (enabling && isNpmPkg && !trendStore[pkg]) {
+    const pill = document.querySelector(`[data-pkg="${CSS.escape(pkg)}"]`);
+    if (pill) { pill.style.opacity = '0.5'; pill.style.pointerEvents = 'none'; }
+
+    // Check if this package's data is in the range cache already
+    const cached = cacheGet(`of_npm_${currentRangeDays}`, CACHE_TTL_NPM);
+    if (cached?.value?.[pkg]) {
+      trendStore[pkg] = cached.value[pkg];
+      setStatus('cached', `Cached · ${fmtAge(cached.ageMs)}`);
+    } else {
+      setStatus('loading', 'Loading…');
+      await fetchNpmRange(currentRangeDays, [NPM_PKGS.find(p => p.name === pkg)]);
+      saveNpmCache(currentRangeDays); // add this package to the existing cache entry
+      setStatus('live', `Live · ${new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`);
+    }
+
+    if (pill) { pill.style.opacity = ''; pill.style.pointerEvents = ''; }
+    buildTrendChart();
+    return;
+  }
+
+  const ds = charts['ch-trend']?.data?.datasets;
+  if (ds) {
+    const d = ds.find(d => d.label === pkg);
+    if (d) { d.hidden = hiddenPkgs.has(pkg); charts['ch-trend'].update(); }
+  }
+  // Rebuild legend so active/inactive state + fetch hints update
+  const allLegendKeys = [...NPM_PKGS.map(p => p.name), ...REGISTRY_PKGS.map(r => r.key)];
+  buildLegend(allLegendKeys);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Growth table
+// ─────────────────────────────────────────────────────────────────────────────
+function buildGrowthTable(pkgs, weeks) {
+  const pkgInfo = name => {
+    const reg = REGISTRY_PKGS.find(r => r.key === name);
+    if (reg) return { type: reg.type };
+    return NPM_PKGS.find(p => p.name === name) || { type: 'core' };
+  };
+  document.getElementById('tb-growth').innerHTML = pkgs.map(pkg => {
+    const vals   = weeks.map(w => trendStore[pkg]?.[w] || 0);
+    const latest = vals.findLast(v => v > 0) ?? 0;
+    const first  = vals.find(v => v > 0) ?? 0;
+    const pct    = first ? ((latest - first) / first * 100) : null;
+    const pctHtml = pct === null ? '<span class="delta-flat">—</span>'
+      : `<span class="${pct>=0?'delta-up':'delta-down'}">${pct>=0?'+':''}${pct.toFixed(1)}%</span>`;
+    return `<tr>
+      <td class="pkg" style="color:${pkgColor(pkg)}">${pkg}</td>
+      <td>${badgeHtml(pkgInfo(pkg).type)}</td>
+      <td class="num">${latest ? latest.toLocaleString() : '<span class="na">—</span>'}</td>
+      <td class="num">${first  ? first.toLocaleString()  : '<span class="na">—</span>'}</td>
+      <td style="text-align:right">${pctHtml}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Scale / range
+// ─────────────────────────────────────────────────────────────────────────────
+function setScale(scale, btn) {
+  document.querySelectorAll('.scale-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentScale = scale;
+  if (Object.keys(trendStore).length) buildTrendChart();
+}
+
+async function setRange(days, btn) {
+  document.querySelectorAll('.range-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const changed = days !== currentRangeDays;
+  currentRangeDays = days;
+  if (changed) {
+    btn.disabled = true;
+    // Clear npm entries for old range; registry entries stay (range-independent)
+    for (const p of NPM_PKGS) delete trendStore[p.name];
+
+    const npmCached = cacheGet(`of_npm_${days}`, CACHE_TTL_NPM);
+    if (npmCached) {
+      Object.assign(trendStore, npmCached.value);
+      setStatus('cached', `Cached · ${fmtAge(npmCached.ageMs)}`);
+    } else {
+      setStatus('loading', 'Loading…');
+      const pkgsToFetch = NPM_PKGS.filter(p => !hiddenPkgs.has(p.name));
+      await fetchNpmRange(days, pkgsToFetch);
+      saveNpmCache(days);
+      setStatus('live', `Live · ${new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`);
+    }
+
+    btn.disabled = false;
+    const npmCount = NPM_PKGS.filter(p => trendStore[p.name]).length;
+    document.getElementById('trend-sub').textContent =
+      `${npmCount} packages · npm API · ${dateRange(days).start} → ${dateRange(days).end} · current week partial (${((new Date().getDay()+6)%7)+1}/7 days, dashed)`;
+  }
+  buildTrendChart();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// NuGet chart
+// ─────────────────────────────────────────────────────────────────────────────
+function buildNuget() {
+  const sorted = state.nuget.filter(d => d.downloads > 0).sort((a,b) => b.downloads - a.downloads);
+  if (!sorted.length) {
+    document.getElementById('nuget-loading').innerHTML =
+      '<div style="color:#94a3b8;font-size:.78rem">No data returned from NuGet API</div>';
+    return;
+  }
+  showNugetChart();
+  destroyChart('ch-nuget');
+  const ctx = document.getElementById('ch-nuget')?.getContext('2d');
+  if (!ctx) return;
+  charts['ch-nuget'] = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: sorted.map(d => shortName(d.name)),
+      datasets: [{ data: sorted.map(d => d.downloads), backgroundColor: '#9b499388', borderColor: '#9b4993', borderWidth: 1 }],
+    },
+    options: {
+      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${c.raw.toLocaleString()}` } } },
+      scales: { x: { ...AXIS, ticks: { ...AXIS.ticks, callback: v => fmt(v) } }, y: { ...AXIS, ticks: { color: '#334155', font: { size: 10 } } } },
+    },
+  });
+  document.getElementById('tb-nuget').innerHTML = sorted.map(d =>
+    `<tr><td class="pkg">${d.name}</td><td>${badgeHtml(d.type)}</td><td class="num">${d.downloads.toLocaleString()}</td></tr>`
+  ).join('');
+  document.getElementById('nuget-tbl-wrap').style.display = 'block';
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Ruby / PHP / flagd — separate sections
+// ─────────────────────────────────────────────────────────────────────────────
+function singleBar(id, prefix, label, value, color, titleText) {
+  if (!value) {
+    document.getElementById(prefix + '-loading').innerHTML =
+      '<div style="color:#94a3b8;font-size:.78rem">No data</div>';
+    return;
+  }
+  showMiniChart(prefix);
+  destroyChart(id);
+  const ctx = document.getElementById(id)?.getContext('2d');
+  if (!ctx) return;
+  charts[id] = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: [label],
+      datasets: [{ data: [value], backgroundColor: color + '88', borderColor: color, borderWidth: 1 }],
+    },
+    options: {
+      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: c => ` ${c.raw.toLocaleString()} total downloads` } },
+      },
+      scales: {
+        x: { ...AXIS, ticks: { ...AXIS.ticks, callback: v => fmt(v) } },
+        y: { ...AXIS, ticks: { color: '#334155', font: { size: 11 } } },
+      },
+    },
+  });
+  if (titleText) document.getElementById(prefix + '-title').textContent = titleText;
+}
+
+function buildOther() {
+  // Ruby
+  const ruby = state.ruby[0];
+  singleBar('ch-ruby', 'ruby',
+    'openfeature-sdk', ruby?.downloads, '#cc342d',
+    ruby ? `openfeature-sdk — all-time (${ruby.downloads.toLocaleString()})` : null
+  );
+
+  // PHP
+  const php = state.php[0];
+  singleBar('ch-php', 'php',
+    'open-feature/sdk', php?.downloads, '#777bb4',
+    php ? `open-feature/sdk — all-time (${php.downloads.toLocaleString()})` : null
+  );
+
+  // flagd
+  const flagdEl = document.getElementById('flagd-content');
+  if (state.flagd?.total) {
+    const rows = state.flagd.releases.map(r =>
+      `<tr><td class="pkg">${r.tag}</td><td style="color:#94a3b8;font-size:.72rem">${r.date||''}</td><td class="num">${r.downloads.toLocaleString()}</td></tr>`
+    ).join('');
+    flagdEl.innerHTML = `
+      <p style="font-size:.78rem;color:#64748b;margin-bottom:8px">
+        Total across all releases: <strong style="color:#1e293b">${state.flagd.total.toLocaleString()}</strong>
+      </p>
+      <div style="max-height:220px;overflow-y:auto">
+        <table class="tbl">
+          <thead><tr><th>Tag</th><th>Published</th><th style="text-align:right">Downloads</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>`;
+  } else {
+    document.getElementById('flagd-loading').innerHTML =
+      '<div style="color:#94a3b8;font-size:.78rem">No data from GitHub API</div>';
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Boot
+// ─────────────────────────────────────────────────────────────────────────────
+fetchAll();
+</script>
+</body>
+</html>
